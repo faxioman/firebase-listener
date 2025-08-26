@@ -17,6 +17,8 @@ A lightweight Rust service that listens to Firebase Firestore collections in rea
 - Google Cloud service account JSON file
 - Firebase project with Firestore enabled
 
+**Note**: This project uses pure Rust TLS (rustls) and doesn't require OpenSSL.
+
 ## Installation
 
 ### Using Cargo

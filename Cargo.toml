@@ -5,12 +5,12 @@ edition = "2021"
 
 [dependencies]
 tokio = { version = "1", features = ["full"] }
-firestore = "0.47"
-gcloud-sdk = "0.28"
+firestore = { version = "0.47", default-features = false, features = ["tls-roots"] }
+gcloud-sdk = { version = "0.28", default-features = false, features = ["tls-roots"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_yaml = "0.9"
 serde_json = "1.0"
-reqwest = { version = "0.12", features = ["json"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 clap = { version = "4", features = ["derive"] }
 anyhow = "1.0"
 tracing = "0.1"

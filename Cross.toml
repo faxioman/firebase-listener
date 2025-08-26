@@ -1,0 +1,13 @@
+# Configuration for cross-compilation
+# Using pure Rust dependencies, no OpenSSL needed
+
+[target.x86_64-unknown-linux-musl]
+# No special configuration needed, pure Rust
+
+[target.aarch64-unknown-linux-musl]
+# No special configuration needed, pure Rust
+
+[build.env]
+passthrough = [
+    "RUSTFLAGS",
+]

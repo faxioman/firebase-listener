@@ -1,0 +1,35 @@
+# Ignore build artifacts
+target/
+Cargo.lock
+
+# Ignore Git files
+.git/
+.gitignore
+
+# Ignore GitHub files
+.github/
+
+# Ignore IDE files
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+
+# Ignore config and secrets
+*.json
+config.yaml
+.env
+
+# Ignore documentation for Docker build
+*.md
+LICENSE
+
+# Ignore Docker files
+Dockerfile
+docker-compose.yml
+.dockerignore
+
+# Keep examples
+!config.example.yaml
+!config.minimal.yaml

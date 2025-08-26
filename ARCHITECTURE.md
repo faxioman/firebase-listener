@@ -55,7 +55,9 @@ A Rust binary that listens to Firebase Firestore events and forwards them to HTT
 
 ## Technology Stack
 - **Language**: Rust
-- **Firebase SDK**: firestore-rs or google-cloud-firestore
-- **HTTP Client**: reqwest
+- **Firebase SDK**: firestore-rs (gRPC-based)
+- **HTTP Client**: reqwest with rustls
+- **TLS**: rustls (pure Rust, no OpenSSL dependency)
 - **Config Parser**: serde_yaml
 - **Async Runtime**: tokio
+- **Binary**: Statically linked with musl for portability

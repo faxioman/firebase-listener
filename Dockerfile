@@ -1,7 +1,7 @@
 # Build stage
 FROM rust:1.75-alpine AS builder
 
-# Install build dependencies
+# Install build dependencies (no openssl needed!)
 RUN apk add --no-cache musl-dev
 
 # Create app directory
@@ -13,8 +13,10 @@ COPY Cargo.toml Cargo.lock ./
 # Copy source code
 COPY src ./src
 
-# Build the application
-RUN cargo build --release
+# Build the application with static linking
+ENV RUSTFLAGS="-C target-feature=+crt-static"
+RUN cargo build --release --target x86_64-unknown-linux-musl && \
+    mv target/x86_64-unknown-linux-musl/release/firebase-listener target/release/
 
 # Runtime stage
 FROM alpine:3.19
