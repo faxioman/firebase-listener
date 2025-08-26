@@ -1,0 +1,21 @@
+# Rust build artifacts
+/target/
+Cargo.lock
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+
+# Environment and configuration
+.env
+*.json
+config.yaml
+!config.example.yaml
+!config.minimal.yaml
+service-account.json
+
+# Logs
+*.log

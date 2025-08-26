@@ -1,0 +1,22 @@
+[package]
+name = "firebase-listener"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+tokio = { version = "1", features = ["full"] }
+firestore = "0.47"
+gcloud-sdk = "0.28"
+serde = { version = "1.0", features = ["derive"] }
+serde_yaml = "0.9"
+serde_json = "1.0"
+reqwest = { version = "0.12", features = ["json"] }
+clap = { version = "4", features = ["derive"] }
+anyhow = "1.0"
+tracing = "0.1"
+tracing-subscriber = "0.3"
+futures = "0.3"
+futures-util = "0.3"
+chrono = { version = "0.4", features = ["serde"] }
+async-trait = "0.1"
+rustls = { version = "0.23", features = ["ring"] }

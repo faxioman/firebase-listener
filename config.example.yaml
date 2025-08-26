@@ -1,0 +1,13 @@
+# Example configuration for Firebase Listener
+
+listeners:
+  # Example listener for sessions collection
+  - collection: "sessions"
+    max_retries: 3  # Optional: defaults to 3
+    events:
+      - type: "document_added"
+        endpoint: "http://localhost:7777"
+        # Response codes:
+        # - 200: OK, document remains in collection
+        # - 202: Accepted, document will be deleted
+        # - 208: Already reported, document will be deleted

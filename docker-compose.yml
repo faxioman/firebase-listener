@@ -1,0 +1,35 @@
+version: '3.8'
+
+services:
+  firebase-listener:
+    image: faxioman/firebase-listener:latest
+    # Or build locally:
+    # build: .
+    volumes:
+      - ./config.yaml:/config/config.yaml:ro
+      - ./service-account.json:/config/service-account.json:ro
+    environment:
+      - RUST_LOG=info
+    command: 
+      - --config
+      - /config/config.yaml
+      - --service-account
+      - /config/service-account.json
+      - --project-id
+      - ${PROJECT_ID}
+    restart: unless-stopped
+    networks:
+      - firebase-listener-network
+
+  # Example webhook receiver for testing
+  webhook-receiver:
+    image: python:3.11-alpine
+    command: python -m http.server 7777
+    ports:
+      - "7777:7777"
+    networks:
+      - firebase-listener-network
+
+networks:
+  firebase-listener-network:
+    driver: bridge
