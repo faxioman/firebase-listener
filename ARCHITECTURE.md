@@ -56,6 +56,7 @@ Both modules run concurrently when the service starts.
 - JSON request/response format
 - Auto-generated document IDs for POST requests
 - Tracing middleware for request logging
+- Documents are returned exactly as stored (no wrapping or modification)
 
 ### 4. Configuration Module (`config.rs`)
 - YAML-based configuration for both modules
@@ -104,14 +105,31 @@ main.rs
 
 ## API Response Format
 
-### Success Response
+### Document Response
+Documents are returned exactly as they are stored in Firestore, without any wrapping or modification:
 ```json
 {
-  "id": "document_id",
-  "data": { /* document fields */ },
-  "create_time": 1234567890,
-  "update_time": 1234567890
+  "field1": "value1",
+  "field2": "value2",
+  "nested": {
+    "field": "value"
+  }
 }
+```
+
+### List Response
+When listing documents, an array of documents is returned:
+```json
+[
+  {
+    "field1": "value1",
+    "field2": "value2"
+  },
+  {
+    "field1": "value3",
+    "field2": "value4"
+  }
+]
 ```
 
 ### Error Response

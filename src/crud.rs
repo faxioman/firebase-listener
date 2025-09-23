@@ -7,6 +7,7 @@ use axum::{
     Router,
 };
 use firestore::*;
+use futures::StreamExt;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::sync::Arc;
@@ -15,7 +16,6 @@ use tower_http::trace::TraceLayer;
 use tracing::{error, info};
 
 use crate::config::ApiConfig;
-use crate::listener::firestore_value_to_json;
 
 #[derive(Clone)]
 struct AppState {
@@ -34,14 +34,6 @@ struct ListQuery {
 
 fn default_limit() -> u32 {
     100
-}
-
-#[derive(Debug, Serialize, Deserialize)]
-struct DocumentResponse {
-    id: String,
-    data: Value,
-    create_time: Option<i64>,
-    update_time: Option<i64>,
 }
 
 #[derive(Debug, Serialize)]
@@ -87,8 +79,8 @@ async fn list_documents(
     Path(collection): Path<String>,
     Query(params): Query<ListQuery>,
     State(state): State<Arc<AppState>>,
-) -> Result<Json<Vec<DocumentResponse>>, (StatusCode, Json<ErrorResponse>)> {
-    // Get documents as raw Document type
+) -> Result<Json<Vec<Value>>, (StatusCode, Json<ErrorResponse>)> {
+    // Build query
     let mut query = state.db.fluent()
         .select()
         .from(collection.as_str());
@@ -108,45 +100,28 @@ async fn list_documents(
     // Apply limit
     query = query.limit(params.limit);
     
-    // Get raw documents
-    let stream_result = query
+    // Get documents as JSON directly
+    let mut stream = query
+        .obj()
         .stream_query_with_errors()
-        .await;
-    
-    let mut documents = Vec::new();
-    
-    match stream_result {
-        Ok(mut stream) => {
-            use futures::StreamExt;
-            while let Some(result) = stream.next().await {
-                match result {
-                    Ok(doc) => {
-                        let mut data = serde_json::Map::new();
-                        for (key, value) in &doc.fields {
-                            data.insert(key.clone(), firestore_value_to_json(value));
-                        }
-                        
-                        documents.push(DocumentResponse {
-                            id: doc.name.split('/').last().unwrap_or("").to_string(),
-                            data: Value::Object(data),
-                            create_time: doc.create_time.as_ref().map(|t| t.seconds),
-                            update_time: doc.update_time.as_ref().map(|t| t.seconds),
-                        });
-                    }
-                    Err(e) => {
-                        error!("Error in document stream: {}", e);
-                    }
-                }
-            }
-        }
-        Err(e) => {
+        .await
+        .map_err(|e| {
             error!("Failed to list documents: {}", e);
-            return Err((
+            (
                 StatusCode::INTERNAL_SERVER_ERROR,
                 Json(ErrorResponse {
                     error: format!("Failed to list documents: {}", e),
                 }),
-            ));
+            )
+        })?;
+    
+    let mut documents = Vec::new();
+    while let Some(result) = stream.next().await {
+        match result {
+            Ok(doc) => documents.push(doc),
+            Err(e) => {
+                error!("Error in document stream: {}", e);
+            }
         }
     }
     
@@ -157,11 +132,11 @@ async fn create_document(
     Path(collection): Path<String>,
     State(state): State<Arc<AppState>>,
     Json(payload): Json<Value>,
-) -> Result<(StatusCode, Json<DocumentResponse>), (StatusCode, Json<ErrorResponse>)> {
+) -> Result<(StatusCode, Json<Value>), (StatusCode, Json<ErrorResponse>)> {
     // Generate document ID
     let doc_id = generate_document_id();
     
-    // Create the document
+    // Create the document with the exact payload
     state.db.fluent()
         .insert()
         .into(&collection)
@@ -179,42 +154,18 @@ async fn create_document(
             )
         })?;
     
-    // Get the created document to return its metadata
-    let created_doc: Option<Value> = state.db.fluent()
-        .select()
-        .by_id_in(&collection)
-        .obj()
-        .one(&doc_id)
-        .await
-        .map_err(|e| {
-            error!("Failed to fetch created document: {}", e);
-            (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(ErrorResponse {
-                    error: format!("Failed to fetch created document: {}", e),
-                }),
-            )
-        })?;
-    
-    // Since we just created it, we know it exists
-    let data = created_doc.unwrap_or(payload.clone());
-    
+    // Return the exact document that was created
     Ok((
         StatusCode::CREATED,
-        Json(DocumentResponse {
-            id: doc_id,
-            data,
-            create_time: Some(chrono::Utc::now().timestamp()),
-            update_time: Some(chrono::Utc::now().timestamp()),
-        }),
+        Json(payload),
     ))
 }
 
 async fn get_document(
     Path((collection, doc_id)): Path<(String, String)>,
     State(state): State<Arc<AppState>>,
-) -> Result<Json<DocumentResponse>, (StatusCode, Json<ErrorResponse>)> {
-    // Get document as JSON Value
+) -> Result<Json<Value>, (StatusCode, Json<ErrorResponse>)> {
+    // Get document as JSON Value directly
     let doc: Option<Value> = state.db.fluent()
         .select()
         .by_id_in(&collection)
@@ -232,14 +183,7 @@ async fn get_document(
         })?;
     
     match doc {
-        Some(data) => {
-            Ok(Json(DocumentResponse {
-                id: doc_id,
-                data,
-                create_time: None,
-                update_time: None,
-            }))
-        }
+        Some(data) => Ok(Json(data)),
         None => Err((
             StatusCode::NOT_FOUND,
             Json(ErrorResponse {
@@ -253,8 +197,8 @@ async fn update_document(
     Path((collection, doc_id)): Path<(String, String)>,
     State(state): State<Arc<AppState>>,
     Json(payload): Json<Value>,
-) -> Result<Json<DocumentResponse>, (StatusCode, Json<ErrorResponse>)> {
-    // Update the document
+) -> Result<Json<Value>, (StatusCode, Json<ErrorResponse>)> {
+    // Update the document with the exact payload
     state.db.fluent()
         .update()
         .in_col(&collection)
@@ -272,12 +216,8 @@ async fn update_document(
             )
         })?;
     
-    Ok(Json(DocumentResponse {
-        id: doc_id,
-        data: payload,
-        create_time: None,
-        update_time: Some(chrono::Utc::now().timestamp()),
-    }))
+    // Return the exact updated document
+    Ok(Json(payload))
 }
 
 async fn delete_document_handler(
