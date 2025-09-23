@@ -48,11 +48,11 @@ pub async fn start_crud_api(db: FirestoreDb, config: ApiConfig) -> Result<()> {
 
     let app = Router::new()
         // Collection routes
-        .route("/api/collections/:collection", get(list_documents))
-        .route("/api/collections/:collection", post(create_document))
-        .route("/api/collections/:collection/:doc_id", get(get_document))
-        .route("/api/collections/:collection/:doc_id", put(update_document))
-        .route("/api/collections/:collection/:doc_id", delete(delete_document_handler))
+        .route("/api/collections/{collection}", get(list_documents))
+        .route("/api/collections/{collection}", post(create_document))
+        .route("/api/collections/{collection}/{doc_id}", get(get_document))
+        .route("/api/collections/{collection}/{doc_id}", put(update_document))
+        .route("/api/collections/{collection}/{doc_id}", delete(delete_document_handler))
         
         // Health check
         .route("/health", get(health_check))
