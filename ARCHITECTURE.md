@@ -18,22 +18,23 @@ Both modules run concurrently when the service starts.
 **Purpose**: Real-time event processing and forwarding
 
 - Uses Firestore Listen API for real-time document changes
-- Receives push notifications when documents are added
+- Receives push notifications when documents are added or modified
 - In-memory state storage for listener resume tokens
 - Supports multiple collection targets simultaneously
-- Maps Firestore events to HTTP endpoints via YAML config
+- Maps Firestore document changes to HTTP endpoints via YAML config
 - Handles retries with exponential backoff
 
 **Data Flow**:
 1. Establishes real-time stream with Firestore
-2. Firestore pushes document changes instantly
-3. For each document:
-   - Attempts to send to configured HTTP endpoint
+2. Firestore pushes document changes instantly (additions and modifications)
+3. For each document change:
+   - Sends a `document_changed` event to configured HTTP endpoint
    - Retries with exponential backoff on failure
    - Based on HTTP response code:
      - 200: Document remains in collection (normal processing)
      - 202/208: Document is deleted (already processed/accepted)
-     - Errors: Retry up to max_retries times
+     - Other 2xx: Document remains in collection
+     - Errors (4xx, 5xx): Retry up to max_retries times
 4. Documents are only deleted when endpoint explicitly requests it
 
 **Important Implementation Detail**: The listener runs in an infinite loop to maintain the gRPC stream connection alive. Without this, the listener handle would be dropped prematurely, causing connection errors.
@@ -79,11 +80,11 @@ main.rs
 - Graceful shutdown on Ctrl+C
 
 ## Document Processing Strategy (Listener)
-- **Response-driven behavior**: HTTP status codes control document lifecycle
-- **Stateful processing**: Documents remain unless explicitly processed
-- **Crash recovery**: If service restarts, unprocessed documents are still in collection
+- **Event-driven behavior**: All document changes trigger `document_changed` events
+- **Response-driven deletion**: Documents deleted only when endpoint returns 202/208
+- **Simplified processing**: No distinction between additions and modifications
 - **Retry mechanism**: Failed deliveries are retried with exponential backoff
-- **No data loss**: Documents are only deleted on explicit success codes
+- **Stateful processing**: Documents remain unless explicitly processed
 
 ## Implementation Details
 - **Concurrency**: Modules run in separate Tokio tasks
@@ -149,8 +150,6 @@ api:
 # Listener settings
 listeners:
   - collection: "sessions"
+    endpoint: "https://api.example.com/webhook"
     max_retries: 3
-    events:
-      - type: "document_added"
-        endpoint: "https://api.example.com/webhook"
 ```

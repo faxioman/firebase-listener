@@ -6,10 +6,9 @@ A comprehensive Rust service that bridges Firebase Firestore with external syste
 
 ### Listener Module
 - Real-time Firestore collection listening using gRPC streaming
-- Document addition detection
-- Smart document handling based on HTTP response codes
+- Document change detection (additions and modifications)
 - Retry logic with exponential backoff
-- Configurable event-to-HTTP endpoint mapping
+- Configurable collection-to-HTTP endpoint mapping
 - Multiple collection support
 
 ### CRUD API Module
@@ -91,10 +90,8 @@ api:
 # Listener Configuration
 listeners:
   - collection: "sessions"
+    endpoint: "https://your-api.com/webhook/session-changed"
     max_retries: 3  # Optional: number of retry attempts (default: 3)
-    events:
-      - type: "document_added"
-        endpoint: "https://your-api.com/webhook/session-created"
 ```
 
 ### Configuration Options
@@ -104,8 +101,8 @@ listeners:
 
 **Listener Module**:
 - `collection`: Source collection to monitor (required)
+- `endpoint`: HTTP endpoint to send document changes to (required)
 - `max_retries`: Maximum retry attempts with exponential backoff (optional, default: 3)
-- `events`: List of event mappings (required)
 
 ## CRUD API Endpoints
 
@@ -157,6 +154,8 @@ The listener module handles different HTTP status codes:
 - **208 Already Reported**: Event was already processed, document will be deleted
 - **Other success codes (2xx)**: Treated as success, document remains
 - **Error codes (4xx, 5xx)**: Retry with exponential backoff
+
+All document changes (additions and modifications) are sent as `document_changed` events to the configured endpoint.
 
 ## Development
 ```bash

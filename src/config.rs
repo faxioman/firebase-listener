@@ -11,20 +11,13 @@ pub struct Config {
 #[derive(Debug, Deserialize, Serialize, Clone)]
 pub struct ListenerConfig {
     pub collection: String,
-    pub events: Vec<EventConfig>,
+    pub endpoint: String,
     #[serde(default = "default_retry_count")]
     pub max_retries: u32,
 }
 
 fn default_retry_count() -> u32 {
     3
-}
-
-#[derive(Debug, Deserialize, Serialize, Clone)]
-pub struct EventConfig {
-    #[serde(rename = "type")]
-    pub event_type: String,
-    pub endpoint: String,
 }
 
 #[derive(Debug, Deserialize, Serialize, Clone)]

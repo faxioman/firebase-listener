@@ -50,12 +50,12 @@ pub async fn start_listener(
                     FirestoreListenEvent::DocumentChange(ref doc_change) => {
                         debug!("Document change detected: {:?}", doc_change);
                         
-                        // Find which collection this belongs to by target_id
-                        for target_id in &doc_change.target_ids {
-                            let target_id_u32 = *target_id as u32;
-                            if let Some(config) = target_configs.get(&target_id_u32) {
-                                // Process document
-                                if let Some(doc) = &doc_change.document {
+                        // Process only if document exists (not a delete event)
+                        if let Some(doc) = &doc_change.document {
+                            // Find which collection this belongs to by target_id
+                            for target_id in &doc_change.target_ids {
+                                let target_id_u32 = *target_id as u32;
+                                if let Some(config) = target_configs.get(&target_id_u32) {
                                     if let Err(e) = process_document(
                                         &db,
                                         doc,
@@ -98,55 +98,53 @@ async fn process_document(
         .last()
         .unwrap_or("unknown");
 
-    info!("Processing document: {} from collection: {}", doc_id, config.collection);
+    info!("Processing document change: {} from collection: {}", doc_id, config.collection);
     
-    // Try to send to endpoints with retry logic
-    for event_config in &config.events {
-        if event_config.event_type == "document_added" {
-            let mut attempts = 0;
-            let mut should_delete = false;
-            
-            while attempts < config.max_retries {
-                attempts += 1;
-                match send_to_endpoint(
-                    document,
-                    &event_config.endpoint,
-                    &config.collection,
-                    attempts
-                ).await {
-                    Ok(status_code) => {
-                        if status_code == 202 || status_code == 208 {
-                            info!("Received status code {}. Will delete document.", status_code);
-                            should_delete = true;
-                        } else if status_code == 200 {
-                            info!("Successfully sent document {} (status: 200)", doc_id);
-                        } else {
-                            warn!("Received unexpected status code: {}", status_code);
-                        }
-                        break; // Success, no need to retry
-                    }
-                    Err(e) => {
-                        if attempts < config.max_retries {
-                            warn!("Attempt {}/{} failed for document {}: {}. Retrying...", 
-                                attempts, config.max_retries, doc_id, e);
-                            // Exponential backoff
-                            tokio::time::sleep(std::time::Duration::from_secs(2_u64.pow(attempts - 1))).await;
-                        } else {
-                            error!("Failed to send document {} after {} attempts: {}", 
-                                doc_id, config.max_retries, e);
-                        }
-                    }
-                }
-            }
-            
-            // Delete document if requested by endpoint
-            if should_delete {
-                if let Err(e) = delete_document(db, &config.collection, doc_id).await {
-                    error!("Failed to delete document {}: {}", doc_id, e);
+    // Try to send to endpoint with retry logic
+    let mut attempts = 0;
+    let mut should_delete = false;
+    
+    while attempts < config.max_retries {
+        attempts += 1;
+        match send_to_endpoint(
+            document,
+            &config.endpoint,
+            &config.collection,
+            attempts
+        ).await {
+            Ok(status_code) => {
+                if status_code == 202 || status_code == 208 {
+                    info!("Received status code {}. Will delete document.", status_code);
+                    should_delete = true;
+                } else if status_code == 200 {
+                    info!("Successfully sent document {} (status: 200)", doc_id);
+                } else if status_code >= 200 && status_code < 300 {
+                    info!("Successfully sent document {} (status: {})", doc_id, status_code);
                 } else {
-                    info!("Successfully deleted document {} from {}", doc_id, config.collection);
+                    warn!("Received unexpected status code: {}", status_code);
+                }
+                break; // Success, no need to retry
+            }
+            Err(e) => {
+                if attempts < config.max_retries {
+                    warn!("Attempt {}/{} failed for document {}: {}. Retrying...", 
+                        attempts, config.max_retries, doc_id, e);
+                    // Exponential backoff
+                    tokio::time::sleep(std::time::Duration::from_secs(2_u64.pow(attempts - 1))).await;
+                } else {
+                    error!("Failed to send document {} after {} attempts: {}", 
+                        doc_id, config.max_retries, e);
                 }
             }
+        }
+    }
+    
+    // Delete document if requested by endpoint
+    if should_delete {
+        if let Err(e) = delete_document(db, &config.collection, doc_id).await {
+            error!("Failed to delete document {}: {}", doc_id, e);
+        } else {
+            info!("Successfully deleted document {} from {}", doc_id, config.collection);
         }
     }
     
@@ -174,7 +172,7 @@ async fn send_to_endpoint(
     
     // Prepare the payload
     let payload = serde_json::json!({
-        "event_type": "document_added",
+        "event_type": "document_changed",
         "collection": collection,
         "document_id": doc_id,
         "data": json_fields,
