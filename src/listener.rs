@@ -80,7 +80,11 @@ pub async fn start_listener(
         .await?;
 
     info!("Firebase Listener module is running");
-    Ok(())
+    
+    // Keep the listener alive
+    loop {
+        tokio::time::sleep(tokio::time::Duration::from_secs(60)).await;
+    }
 }
 
 async fn process_document(

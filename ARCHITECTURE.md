@@ -36,6 +36,8 @@ Both modules run concurrently when the service starts.
      - Errors: Retry up to max_retries times
 4. Documents are only deleted when endpoint explicitly requests it
 
+**Important Implementation Detail**: The listener runs in an infinite loop to maintain the gRPC stream connection alive. Without this, the listener handle would be dropped prematurely, causing connection errors.
+
 ### 3. CRUD API Module (`crud.rs`)
 **Purpose**: RESTful interface for Firestore operations
 
