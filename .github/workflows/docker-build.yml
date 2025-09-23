@@ -7,7 +7,7 @@ on:
     branches: [ main, master, develop ]
 
 env:
-  DOCKER_IMAGE: faxioman/firebase-listener
+  DOCKER_IMAGE: faxioman/firebase-bridge
   CARGO_TERM_COLOR: always
 
 jobs:
@@ -35,8 +35,8 @@ jobs:
     - name: Upload amd64 artifact
       uses: actions/upload-artifact@v4
       with:
-        name: firebase-listener-amd64
-        path: target/x86_64-unknown-linux-musl/release/firebase-listener
+        name: firebase-bridge-amd64
+        path: target/x86_64-unknown-linux-musl/release/firebase-bridge
         retention-days: 1
 
   # Compile for arm64
@@ -60,8 +60,8 @@ jobs:
     - name: Upload arm64 artifact
       uses: actions/upload-artifact@v4
       with:
-        name: firebase-listener-arm64
-        path: target/aarch64-unknown-linux-musl/release/firebase-listener
+        name: firebase-bridge-arm64
+        path: target/aarch64-unknown-linux-musl/release/firebase-bridge
         retention-days: 1
 
   # Build and push Docker images
@@ -74,13 +74,13 @@ jobs:
     - name: Download amd64 artifact
       uses: actions/download-artifact@v4
       with:
-        name: firebase-listener-amd64
+        name: firebase-bridge-amd64
         path: ./artifacts/amd64/
     
     - name: Download arm64 artifact
       uses: actions/download-artifact@v4
       with:
-        name: firebase-listener-arm64
+        name: firebase-bridge-arm64
         path: ./artifacts/arm64/
     
     - name: Set up QEMU
@@ -107,10 +107,10 @@ jobs:
         ARG TARGETARCH
         
         # Copy the compiled binary based on architecture
-        COPY artifacts/\${TARGETARCH}/firebase-listener /usr/local/bin/firebase-listener
+        COPY artifacts/\${TARGETARCH}/firebase-bridge /usr/local/bin/firebase-bridge
         
         # Make the binary executable
-        RUN chmod +x /usr/local/bin/firebase-listener
+        RUN chmod +x /usr/local/bin/firebase-bridge
         
         # Create directory for config files
         RUN mkdir -p /config
@@ -118,7 +118,7 @@ jobs:
         # Set working directory
         WORKDIR /config
         
-        ENTRYPOINT ["/usr/local/bin/firebase-listener"]
+        ENTRYPOINT ["/usr/local/bin/firebase-bridge"]
         EOF
     
     - name: Build and push multi-platform image
