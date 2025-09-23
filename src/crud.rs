@@ -167,7 +167,7 @@ async fn create_document(
         .into(&collection)
         .document_id(&doc_id)
         .object(&payload)
-        .execute()
+        .execute::<()>()
         .await
         .map_err(|e| {
             error!("Failed to create document: {}", e);
@@ -260,7 +260,7 @@ async fn update_document(
         .in_col(&collection)
         .document_id(&doc_id)
         .object(&payload)
-        .execute()
+        .execute::<()>()
         .await
         .map_err(|e| {
             error!("Failed to update document: {}", e);
