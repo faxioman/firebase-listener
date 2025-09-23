@@ -1,45 +1,81 @@
-# Firebase Listener Architecture
+# Firebase Bridge Architecture
 
 ## Overview
-A Rust binary that listens to Firebase Firestore events and forwards them to HTTP endpoints based on YAML configuration.
+Firebase Bridge is a Rust service that provides two main functionalities:
+1. **Real-time Listener**: Listens to Firebase Firestore events and forwards them to HTTP endpoints
+2. **CRUD API**: RESTful API for Create, Read, Update, and Delete operations on Firestore documents
+
+Both modules run concurrently when the service starts.
 
 ## Core Components
 
 ### 1. Firebase Connection
 - Uses Google Cloud service account for authentication
-- Establishes real-time connection to Firestore via gRPC streaming
-- Maintains persistent connection for instant updates
+- Single shared connection used by both modules
+- Maintains persistent connection for real-time updates and API operations
 
-### 2. Real-time Event Listener
+### 2. Listener Module (`listener.rs`)
+**Purpose**: Real-time event processing and forwarding
+
 - Uses Firestore Listen API for real-time document changes
 - Receives push notifications when documents are added
 - In-memory state storage for listener resume tokens
 - Supports multiple collection targets simultaneously
-
-### 3. HTTP Forwarder
 - Maps Firestore events to HTTP endpoints via YAML config
-- Sends POST requests with event data and document content
-- Handles retries and errors
+- Handles retries with exponential backoff
 
-### 4. Configuration
-- YAML-based configuration for event-to-endpoint mapping
-- Supports multiple collection listeners
-- Configurable endpoints per event type
-
-## Data Flow
-1. Service account authenticates with Firebase
-2. Listener establishes real-time stream with Firestore
-3. Firestore pushes document changes to listener instantly (including initial snapshot)
-4. For each document:
+**Data Flow**:
+1. Establishes real-time stream with Firestore
+2. Firestore pushes document changes instantly
+3. For each document:
    - Attempts to send to configured HTTP endpoint
    - Retries with exponential backoff on failure
    - Based on HTTP response code:
      - 200: Document remains in collection (normal processing)
      - 202/208: Document is deleted (already processed/accepted)
      - Errors: Retry up to max_retries times
-5. Documents are only deleted when endpoint explicitly requests it
+4. Documents are only deleted when endpoint explicitly requests it
 
-## Document Processing Strategy
+### 3. CRUD API Module (`crud.rs`)
+**Purpose**: RESTful interface for Firestore operations
+
+**Endpoints**:
+- `GET /api/collections/{collection}` - List documents with optional filtering
+  - Query params: `limit`, `order_by`, `order_desc`
+- `POST /api/collections/{collection}` - Create new document
+- `GET /api/collections/{collection}/{doc_id}` - Get specific document
+- `PUT /api/collections/{collection}/{doc_id}` - Update document
+- `DELETE /api/collections/{collection}/{doc_id}` - Delete document
+- `GET /health` - Health check endpoint
+
+**Features**:
+- No authentication (internal use only)
+- CORS enabled for development
+- JSON request/response format
+- Auto-generated document IDs for POST requests
+- Tracing middleware for request logging
+
+### 4. Configuration Module (`config.rs`)
+- YAML-based configuration for both modules
+- Listener configuration: collections, events, endpoints, retry logic
+- API configuration: host, port
+- Shared configuration structure
+
+## Module Architecture
+```
+main.rs
+├── config.rs       # Configuration parsing and structures
+├── listener.rs     # Real-time event listener module
+└── crud.rs         # RESTful CRUD API module
+```
+
+## Concurrent Execution
+- Both modules start as separate async tasks
+- Share the same Firestore connection
+- Independent failure handling - one module can fail without affecting the other
+- Graceful shutdown on Ctrl+C
+
+## Document Processing Strategy (Listener)
 - **Response-driven behavior**: HTTP status codes control document lifecycle
 - **Stateful processing**: Documents remain unless explicitly processed
 - **Crash recovery**: If service restarts, unprocessed documents are still in collection
@@ -47,17 +83,54 @@ A Rust binary that listens to Firebase Firestore events and forwards them to HTT
 - **No data loss**: Documents are only deleted on explicit success codes
 
 ## Implementation Details
+- **Concurrency**: Modules run in separate Tokio tasks
+- **HTTP Framework**: Axum for CRUD API, reqwest for listener HTTP calls
 - **Streaming Strategy**: Real-time gRPC streaming with Firestore Listen API
 - **State Management**: In-memory storage for listener resume tokens
-- **Concurrency**: All collections handled by single listener with multiple targets
 - **Error Handling**: Automatic retry on connection errors
-- **Efficiency**: Zero polling overhead, instant event delivery
+- **Efficiency**: Zero polling overhead for listener, instant event delivery
 
 ## Technology Stack
 - **Language**: Rust
 - **Firebase SDK**: firestore-rs (gRPC-based)
+- **HTTP Server**: axum with tower middleware
 - **HTTP Client**: reqwest with rustls
 - **TLS**: rustls (pure Rust, no OpenSSL dependency)
 - **Config Parser**: serde_yaml
 - **Async Runtime**: tokio
 - **Binary**: Statically linked with musl for portability
+
+## API Response Format
+
+### Success Response
+```json
+{
+  "id": "document_id",
+  "data": { /* document fields */ },
+  "create_time": 1234567890,
+  "update_time": 1234567890
+}
+```
+
+### Error Response
+```json
+{
+  "error": "Error description"
+}
+```
+
+## Configuration Example
+```yaml
+# API settings (optional)
+api:
+  host: "0.0.0.0"
+  port: 8080
+
+# Listener settings
+listeners:
+  - collection: "sessions"
+    max_retries: 3
+    events:
+      - type: "document_added"
+        endpoint: "https://api.example.com/webhook"
+```

@@ -16,7 +16,7 @@ COPY src ./src
 # Build the application with static linking
 ENV RUSTFLAGS="-C target-feature=+crt-static"
 RUN cargo build --release --target x86_64-unknown-linux-musl && \
-    mv target/x86_64-unknown-linux-musl/release/firebase-listener target/release/
+    mv target/x86_64-unknown-linux-musl/release/firebase-bridge target/release/
 
 # Runtime stage
 FROM alpine:3.19
@@ -25,7 +25,7 @@ FROM alpine:3.19
 RUN apk add --no-cache ca-certificates
 
 # Copy the binary from builder
-COPY --from=builder /app/target/release/firebase-listener /usr/local/bin/firebase-listener
+COPY --from=builder /app/target/release/firebase-bridge /usr/local/bin/firebase-bridge
 
 # Create directory for config files
 RUN mkdir -p /config
@@ -35,4 +35,4 @@ WORKDIR /config
 RUN adduser -D -u 1000 appuser && chown -R appuser:appuser /config
 USER appuser
 
-ENTRYPOINT ["/usr/local/bin/firebase-listener"]
+ENTRYPOINT ["/usr/local/bin/firebase-bridge"]

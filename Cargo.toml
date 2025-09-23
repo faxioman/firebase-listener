@@ -1,22 +1,26 @@
 [package]
-name = "firebase-listener"
-version = "0.1.0"
+name = "firebase-bridge"
+version = "0.2.0"
 edition = "2021"
 
 [dependencies]
 tokio = { version = "1", features = ["full"] }
 firestore = { version = "0.47", default-features = false, features = ["tls-roots"] }
-gcloud-sdk = { version = "0.28", default-features = false, features = ["tls-roots"] }
+gcloud-sdk = { version = "0.28.2", default-features = false, features = ["tls-roots"] }
 serde = { version = "1.0", features = ["derive"] }
-serde_yaml = "0.9"
-serde_json = "1.0"
+serde_json = "1.0.145"
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
-clap = { version = "4", features = ["derive"] }
-anyhow = "1.0"
+axum = { version = "0.7", features = ["macros", "json"] }
+tower = { version = "0.5", features = ["full"] }
+tower-http = { version = "0.6", features = ["cors", "trace"] }
+clap = { version = "4.5.48", features = ["derive"] }
+anyhow = "1.0.100"
 tracing = "0.1"
-tracing-subscriber = "0.3"
+tracing-subscriber = "0.3.20"
 futures = "0.3"
 futures-util = "0.3"
-chrono = { version = "0.4", features = ["serde"] }
+chrono = { version = "0.4.42", features = ["serde"] }
 async-trait = "0.1"
-rustls = { version = "0.23", features = ["ring"] }
+rustls = { version = "0.23.32", features = ["ring"] }
+serde_yaml = "0.9.34"
+rand = "0.8"

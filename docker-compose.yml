@@ -1,8 +1,8 @@
 version: '3.8'
 
 services:
-  firebase-listener:
-    image: faxioman/firebase-listener:latest
+  firebase-bridge:
+    image: faxioman/firebase-bridge:latest
     # Or build locally:
     # build: .
     volumes:
@@ -19,7 +19,7 @@ services:
       - ${PROJECT_ID}
     restart: unless-stopped
     networks:
-      - firebase-listener-network
+      - firebase-bridge-network
 
   # Example webhook receiver for testing
   webhook-receiver:
@@ -28,8 +28,8 @@ services:
     ports:
       - "7777:7777"
     networks:
-      - firebase-listener-network
+      - firebase-bridge-network
 
 networks:
-  firebase-listener-network:
+  firebase-bridge-network:
     driver: bridge

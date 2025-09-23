@@ -1,5 +1,11 @@
-# Example configuration for Firebase Listener
+# Firebase Bridge Configuration
 
+# API Configuration (optional - defaults shown)
+api:
+  host: "0.0.0.0"  # API bind address
+  port: 8084       # API port
+
+# Listener Configuration
 listeners:
   # Example listener for sessions collection
   - collection: "sessions"
@@ -11,3 +17,4 @@ listeners:
         # - 200: OK, document remains in collection
         # - 202: Accepted, document will be deleted
         # - 208: Already reported, document will be deleted
+
